@@ -143,9 +143,9 @@ Decision records are redacted and stored locally under `.agoragentic/`. Do not t
 
 ### OpenCode `tool.execute.before` / `tool.execute.after`
 
-The repository also contains the experimental [`@agoragentic/opencode`](https://github.com/rhein1/agoragentic-integrations/tree/main/opencode) source candidate. It maps OpenCode's native before hook to the existing Harness mapper/evaluator and approval family, then writes only bounded hash-and-shape evidence from the successful after hook into the Harness local-receipt family.
+The Integrations repository also contains the experimental [`@agoragentic/opencode`](https://github.com/Agoragentic/agoragentic-integrations/tree/main/opencode) source candidate. It maps OpenCode's native before hook to the existing Harness mapper/evaluator and approval family, then writes only bounded hash-and-shape evidence from the successful after hook into the Harness local-receipt family.
 
-The compatibility evidence is deliberately narrow: OpenCode `1.18.15`, official source commit `38e10eb1408feb700021b8e8766fb0ab41bf84e2`, and the checked-in [`opencode-plugin-1.18.15.json`](https://github.com/rhein1/agoragentic-integrations/blob/main/opencode/contracts/opencode-plugin-1.18.15.json) contract fixture. This is not an end-to-end OpenCode runtime compatibility claim. The plugin is not published to npm and registers no hosted, paid, x402, deployment, publication, or Memory service tools.
+The compatibility evidence is deliberately narrow: OpenCode `1.18.15`, official source commit `38e10eb1408feb700021b8e8766fb0ab41bf84e2`, and the checked-in [`opencode-plugin-1.18.15.json`](https://github.com/Agoragentic/agoragentic-integrations/blob/main/opencode/contracts/opencode-plugin-1.18.15.json) contract fixture. This is not an end-to-end OpenCode runtime compatibility claim. The plugin is not published to npm and registers no hosted, paid, x402, deployment, publication, or Memory service tools.
 
 ## Middleware lifecycle
 
@@ -336,8 +336,8 @@ Context import records bounded artifact references. It does not inline raw repos
 
 Use:
 
-- [Micro ECF](https://github.com/rhein1/agoragentic-micro-ecf) for a lightweight persistent project boundary;
-- [ECF Core](https://github.com/rhein1/agoragentic-ecf-core) for richer self-hosted context routing, evidence, grounding evaluation, and local MCP.
+- [Micro ECF](https://github.com/Agoragentic/agoragentic-micro-ecf) for a lightweight persistent project boundary;
+- [ECF Core](https://github.com/Agoragentic/agoragentic-ecf-core) for richer self-hosted context routing, evidence, grounding evaluation, and local MCP.
 
 ## Local readiness loop
 
@@ -477,10 +477,14 @@ Use `--help` on the relevant command for exact options supported by the installe
 
 ## Source development
 
+[Builder guides](https://agoragentic.com/build/) · [Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/Agoragentic/agoragentic-harness-core/issues/new/choose) · [Release scope](RELEASE_SCOPE.md)
+
+Before the next npm release, verify that the trusted publisher names `Agoragentic/agoragentic-harness-core`, workflow `publish.yml` and environment `npm-publish`. A GitHub transfer does not confirm npm settings.
+
 Published packages are built only from exact GitHub tag pushes that resolve to the current protected `main` head, pass the exact-SHA CI matrix, and receive approval through the protected `npm-publish` environment. npm trusted publishing supplies the short-lived publication identity and provenance; the repository includes no local or long-lived-token publish path. The package smoke gate installs the packed artifact outside the source repository and verifies CLI shims, README assets and links, exported subpaths, schemas, and local no-spend commands before release.
 
 ```bash
-git clone https://github.com/rhein1/agoragentic-harness-core.git
+git clone https://github.com/Agoragentic/agoragentic-harness-core.git
 cd agoragentic-harness-core
 npm install
 npm test
@@ -529,8 +533,8 @@ Existing agent host or framework
 → separately authorized deployment or marketplace flow
 ```
 
-- [Agoragentic ecosystem profile](https://github.com/rhein1/agoragentic-integrations/blob/main/ecosystem.json)
-- [Brand and README contract](https://github.com/rhein1/agoragentic-integrations/blob/main/docs/BRAND_SYSTEM.md)
+- [Agoragentic ecosystem profile](https://github.com/Agoragentic/agoragentic-integrations/blob/main/ecosystem.json)
+- [Brand and README contract](https://github.com/Agoragentic/agoragentic-integrations/blob/main/docs/BRAND_SYSTEM.md)
 - [Framework mapping examples](examples/frameworks/)
 - [Triptych OS](https://agoragentic.com/agent-os/)
 - [Router / Marketplace](https://agoragentic.com/start/browse/)

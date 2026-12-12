@@ -89,11 +89,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/rhein1/agoragentic-harness-core.git"
+    "url": "git+https://github.com/Agoragentic/agoragentic-harness-core.git"
   },
-  "homepage": "https://github.com/rhein1/agoragentic-harness-core",
+  "homepage": "https://github.com/Agoragentic/agoragentic-harness-core",
   "bugs": {
-    "url": "https://github.com/rhein1/agoragentic-harness-core/issues"
+    "url": "https://github.com/Agoragentic/agoragentic-harness-core/issues"
   },
   "publishConfig": {
     "access": "public"
