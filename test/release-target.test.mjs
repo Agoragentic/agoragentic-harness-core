@@ -19,7 +19,7 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 
 function validInput(overrides = {}) {
   return {
-    repository: 'rhein1/agoragentic-harness-core',
+    repository: 'Agoragentic/agoragentic-harness-core',
     tagName: 'v0.4.2',
     tagCommit: TAG_COMMIT,
     eventCommit: TAG_COMMIT,
@@ -78,7 +78,7 @@ function githubFixture(overrides = {}) {
       const url = new URL(apiPath, 'https://api.github.test');
       if (url.pathname.includes('/git/ref/tags/')) return tagRef;
       if (url.pathname.includes('/git/tags/')) return annotatedTag;
-      if (url.pathname === '/repos/rhein1/agoragentic-harness-core') return repository;
+      if (url.pathname === '/repos/Agoragentic/agoragentic-harness-core') return repository;
       if (url.pathname.endsWith('/branches/main')) return branch;
       if (url.pathname.endsWith('/actions/workflows/ci.yml/runs')) {
         return { total_count: workflowRuns.length, workflow_runs: workflowRuns };
@@ -321,7 +321,7 @@ test('release environment accepts only an exact tag-push ref', () => {
 test('GitHub API failures are fail-closed without reflecting response bodies', async () => {
   const secretBody = 'private diagnostic body';
   await assert.rejects(
-    requestGitHubJson('/repos/rhein1/agoragentic-harness-core/branches/main', {
+    requestGitHubJson('/repos/Agoragentic/agoragentic-harness-core/branches/main', {
       token: 'fixture-token',
       fetchImpl: async () => ({
         ok: false,

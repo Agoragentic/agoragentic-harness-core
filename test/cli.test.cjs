@@ -69,7 +69,7 @@ test('Harness Core package exposes local no-spend CLI bins', () => {
   } else {
     assert.equal(
       pkg.repository.url,
-      'git+https://github.com/rhein1/agoragentic-harness-core.git',
+      'git+https://github.com/Agoragentic/agoragentic-harness-core.git',
     );
     assert.equal(pkg.repository.directory, undefined);
   }
