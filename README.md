@@ -1,6 +1,6 @@
 # Agoragentic Harness Core
 
-![Harness Core — policy and local proof for a proposed agent action](assets/harness-core-product-hero.svg)
+![Harness Core — Check the action. Keep a local receipt.](assets/harness-core-hero.webp)
 
 ## Put a policy gate and a receipt around any agent action.
 
