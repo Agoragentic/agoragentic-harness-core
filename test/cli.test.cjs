@@ -57,7 +57,7 @@ function validateSchema(schemaRelPath, payload) {
 test('Harness Core package exposes local no-spend CLI bins', () => {
   const pkg = readJson(path.join(packageRoot, 'package.json'));
   assert.equal(pkg.name, 'agoragentic-harness-core');
-  assert.equal(pkg.version, '0.4.2');
+  assert.equal(pkg.version, '0.4.3');
   assert.equal(pkg.bin['agoragentic-harness'], 'bin/agoragentic-harness.mjs');
   assert.equal(pkg.bin['agoragentic-harness-core'], 'bin/agoragentic-harness.mjs');
   assert.equal(pkg.bin['agora-harness'], 'bin/agoragentic-harness.mjs');
@@ -265,4 +265,82 @@ test('adapter catalog covers common local agent frameworks without granting live
   assert.equal(openCode.status, 'enforcement');
   assert.equal(openCode.authority, 'local_no_spend_enforcement_decision_only');
   assert.equal(openCode.entrypoint, '@agoragentic/opencode');
+});
+
+test('context readiness distinguishes inventory, freshness and optional context', async t => {
+  const dir = tmpDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const run = (...args) => runCli(args, dir);
+  const record = () => {
+    const { json, status } = run('context', 'import', '--from', 'micro-ecf');
+    assert.equal(status, 0);
+    assert.equal(json.ok, true);
+    validateSchema('schema/harness-context-import.v1.json', json.context_import);
+    return json.context_import;
+  };
+  const status = () => run('context', 'status').json.status.imports[0].validation;
+  const source = path.join(dir, 'README.md');
+  const micro = path.join(dir, '.micro-ecf');
+  fs.mkdirSync(micro);
+  const write = (name, data) => fs.writeFileSync(path.join(micro, name + '.json'),
+    JSON.stringify({ schema: 'agoragentic.micro-ecf.' + name + '.v1', ...data }));
+  const doc = 'A local example';
+  const hash = 'sha256:' + require('node:crypto').createHash('sha256').update(doc).digest('hex');
+  const sources = [{ id: 'doc', path: 'README.md', hash }];
+  const callExport = () => run('export', '--to', 'agent-os');
+  assert.equal(run('init', 'codebase_maintenance').status, 0);
+  assert.equal(callExport().status, 0);
+  assert.equal(record().validation.status, 'incomplete');
+  assert.equal(callExport().status, 2);
+  write('context-packet', { schema: 'example.unrelated.v1' });
+  assert.equal(record().validation.status, 'invalid');
+  write('context-packet', { packet_id: 'local-example', sources });
+  write('source-map', { sources });
+  write('policy-summary', { allowed_context: ['README.md'] });
+  write('deployment-preview', { target: { runtime_lane: 'preview' } });
+  fs.writeFileSync(source, doc);
+  const fresh = record();
+  assert.equal(fresh.validation.status, 'verified');
+  const legacy = { ...fresh };
+  delete legacy.validation;
+  const schema = 'schema/harness-context-import.v1.json';
+  assert.throws(() => validateSchema(schema, legacy), /required property 'validation'/);
+  assert.throws(() => validateSchema(schema, { ...fresh, validation: {
+    ...fresh.validation, ready: true, status: 'stale',
+  } }), /validation failed/);
+  fs.writeFileSync(path.join(dir, '.agoragentic', 'context-imports', 'micro-ecf.json'), JSON.stringify(legacy));
+  assert.equal(status().status, 'unknown');
+  assert.equal(callExport().status, 2);
+  assert.equal(record().validation.ready, true);
+  assert.equal(fresh.validation.checked_sources, 1);
+  assert.equal(fresh.authority_boundary.wallet_spend, false);
+  assert.equal(JSON.stringify(fresh).includes(doc), false);
+  assert.equal(status().ready, true);
+  assert.equal(callExport().status, 0);
+  fs.appendFileSync(source, ' changed');
+  assert.equal(status().reason, 'source_changed');
+  assert.equal(record().validation.status, 'stale');
+  assert.equal(callExport().status, 2);
+  assert.ok(run('listing', 'check').json.readiness.blockers.some(b => b.code === 'context_not_ready'));
+  const result = run('run', '--task', 'local proof');
+  assert.equal(result.json.status, 'blocked');
+  assert.equal(result.json.error, 'context_not_ready');
+  assert.equal(run('loop', 'seller-listing-readiness', '--once').json.ok, false);
+  fs.writeFileSync(source, doc);
+  write('policy-summary', { allowed_context: ['README.md'], revision: 2 });
+  assert.equal(status().reason, 'reimport_changed_artifacts');
+  assert.equal(record().validation.ready, true);
+  fs.renameSync(source, path.join(dir, 'renamed.md'));
+  assert.equal(status().reason, 'source_missing');
+  write('source-map', { sources: [{ ...sources[0], id: 'other' }] });
+  assert.equal(record().validation.status, 'invalid');
+  const alternate = [{ ...sources[0], path: '../other.md' }];
+  write('context-packet', { packet_id: 'local-example', sources: alternate });
+  write('source-map', { sources: alternate });
+  assert.equal(record().validation.status, 'unknown');
+  fs.writeFileSync(path.join(micro, 'context-packet.json'), 'null');
+  assert.equal(record().validation.status, 'invalid');
+  fs.writeFileSync(path.join(dir, '.agoragentic', 'context-imports', 'micro-ecf.json'), '{');
+  assert.equal(status().ready, false);
+  assert.equal(callExport().status, 2);
 });

@@ -1,3 +1,4 @@
+import { contextBlockers } from './kernel/context-import.mjs';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -378,7 +379,7 @@ export async function checkListingReadiness(project, dir = project.dir) {
   const proof = await maybeReadJson(path.join(artifactsDir, 'local-proof.json'));
   const receipt = await maybeReadJson(path.join(artifactsDir, 'local-receipt.json'));
   const packet = await maybeReadJson(path.join(artifactsDir, 'agent-os-harness.json'));
-  const blockers = [];
+  const blockers = await contextBlockers(dir);
 
   if (!proof || proof.status !== 'passed') blockers.push(blocker('local_proof_missing_or_blocked', 'Run agoragentic-harness proof before listing readiness.'));
   if (!receipt || receipt.status !== 'recorded') blockers.push(blocker('local_receipt_missing', 'A local no-spend receipt must exist before listing readiness.'));

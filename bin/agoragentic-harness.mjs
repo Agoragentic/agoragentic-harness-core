@@ -17,7 +17,7 @@ import {
   writeJsonArtifact,
 } from '../src/index.mjs';
 import { decideApproval, listApprovals, showApproval } from '../src/kernel/approvals.mjs';
-import { contextStatus, importContext } from '../src/kernel/context-import.mjs';
+import { contextBlockers, contextStatus, importContext } from '../src/kernel/context-import.mjs';
 import { executeHarnessLoop } from '../src/kernel/loop.mjs';
 import { listProfiles, loadProfile } from '../src/kernel/profiles.mjs';
 import { executeHarnessRun, executeRuntimeProbeRun } from '../src/kernel/run.mjs';
@@ -317,6 +317,11 @@ async function main() {
     if (!validation.ok) {
       printJson(validation);
       return 1;
+    }
+    const blockers = await contextBlockers(parsed.dir);
+    if (blockers.length) {
+      printJson({ ok: false, error: 'context_not_ready', blockers });
+      return 2;
     }
     const packet = buildAgentOsExport(project);
     await writeJsonArtifact(parsed.dir, 'agent-os-harness.json', packet);

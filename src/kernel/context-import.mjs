@@ -1,3 +1,4 @@
+import { validateSnapshot } from './context-validation.mjs';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { authorityBoundary, sanitizeForPublicEvidence, stableHash } from './events.mjs';
@@ -27,17 +28,23 @@ export const CONTEXT_SOURCE_PATHS = Object.freeze({
   ],
 });
 
-export async function importContext({ dir = process.cwd(), source } = {}) {
-  if (!CONTEXT_SOURCE_PATHS[source]) {
+async function inspectContext({ dir, source }) {
+  if (!Object.hasOwn(CONTEXT_SOURCE_PATHS, source)) {
     throw new Error('context import source must be micro-ecf or ecf-core');
   }
   const root = path.resolve(dir);
   const artifacts = [];
+  const documents = new Map();
   for (const relPath of CONTEXT_SOURCE_PATHS[source]) {
     const filePath = path.join(root, relPath);
     const stat = await maybeStat(filePath);
     if (!stat?.isFile()) continue;
     const text = await fs.readFile(filePath, 'utf8');
+    if (relPath.endsWith('.json')) {
+      let doc = null;
+      try { doc = JSON.parse(text); } catch { /* Preserve inventory for malformed files. */ }
+      documents.set(path.basename(relPath, '.json'), doc);
+    }
     artifacts.push({
       path: relPath.replace(/\\/g, '/'),
       hash: stableHash(text),
@@ -46,7 +53,8 @@ export async function importContext({ dir = process.cwd(), source } = {}) {
     });
   }
   const importedAt = new Date().toISOString();
-  const payload = {
+  return {
+    validation: await validateSnapshot(root, source, documents),
     schema: CONTEXT_IMPORT_SCHEMA,
     source,
     imported_at: importedAt,
@@ -56,39 +64,72 @@ export async function importContext({ dir = process.cwd(), source } = {}) {
     raw_content_inlined: false,
     authority_boundary: authorityBoundary(),
   };
+}
+
+export async function importContext({ dir = process.cwd(), source } = {}) {
+  const payload = await inspectContext({ dir, source });
   const outputPath = await writeContextImport(dir, source, payload);
   return { payload, path: outputPath };
 }
 
 export async function contextStatus(dir = process.cwd()) {
   const root = path.join(harnessDir(dir), 'context-imports');
-  let entries = [];
+  const imports = [];
+  let entries;
   try {
-    entries = (await fs.readdir(root)).filter((file) => file.endsWith('.json')).sort();
-  } catch {
+    entries = (await fs.readdir(root)).filter(file => file.endsWith('.json')).sort();
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
     entries = [];
   }
-  const imports = [];
   for (const file of entries) {
+    const source = file.slice(0, -5);
+    const location = '.agoragentic/context-imports/' + file;
     try {
       const payload = JSON.parse(await fs.readFile(path.join(root, file), 'utf8'));
+      if (payload.schema !== CONTEXT_IMPORT_SCHEMA || payload.source !== source ||
+          !Array.isArray(payload.artifacts) || payload.artifact_count !== payload.artifacts.length ||
+          payload.raw_content_inlined !== false) throw new Error('Invalid context record');
+      if (payload.validation?.scope !== 'local_context_sources') {
+        imports.push({
+          source, path: location, artifact_count: payload.artifact_count, imported_at: payload.imported_at,
+          validation: { status: 'unknown', ready: false, reason: 'reimport_for_validation' },
+        });
+        continue;
+      }
+      const latest = await inspectContext({ dir, source });
+      let validation = latest.validation;
+      const prior = new Map(payload.artifacts.map(item => [item.path, item.hash]));
+      if (validation.ready && (prior.size !== latest.artifacts.length ||
+          latest.artifacts.some(item => prior.get(item.path) !== item.hash))) {
+        validation = { ...validation, status: 'stale', ready: false, reason: 'reimport_changed_artifacts' };
+      }
       imports.push({
-        source: payload.source,
-        imported_at: payload.imported_at,
-        artifact_count: payload.artifact_count,
-        path: `.agoragentic/context-imports/${file}`,
-        raw_content_inlined: payload.raw_content_inlined === true,
+        source, imported_at: payload.imported_at, artifact_count: payload.artifact_count,
+        path: location, raw_content_inlined: false, validation,
       });
     } catch {
-      // Ignore malformed local artifacts in status summaries.
+      imports.push({
+        source: Object.hasOwn(CONTEXT_SOURCE_PATHS, source) ? source : 'unknown',
+        validation: { status: 'unknown', ready: false, reason: 'unreadable_context_import' },
+      });
     }
   }
   return {
     schema: 'agoragentic.harness.context-status.v1',
     generated_at: new Date().toISOString(),
     imports,
+    ready: imports.length > 0 && imports.every(item => item.validation.ready),
     authority_boundary: authorityBoundary(),
   };
+}
+
+export async function contextBlockers(dir) {
+  const { imports } = await contextStatus(dir);
+  return imports.filter(item => !item.validation.ready).map(item => ({
+    code: 'context_not_ready', source: item.source, reason: item.validation.reason,
+    message: 'Rebuild the local context and import it again before continuing.',
+  }));
 }
 
 async function writeContextImport(dir, source, payload) {
@@ -124,6 +165,7 @@ function summarizePublicSafeArtifact(relPath, text) {
   } catch {
     return { kind: 'unknown_text', summary: {} };
   }
+  if (!json || typeof json !== 'object') return { kind: 'unknown_text', summary: {} };
   const citationIds = collectIds(json, /citation/i);
   const evidenceIds = collectIds(json, /evidence/i);
   const summary = {};
@@ -132,7 +174,7 @@ function summarizePublicSafeArtifact(relPath, text) {
   }
   return {
     kind: 'json',
-    schema_ref: typeof json.schema === 'string' ? json.schema : typeof json.$schema === 'string' ? json.$schema : null,
+    schema_ref: typeof json.schema === 'string' ? json.schema : typeof json.$schema === 'string' ? json.$schema : typeof json.schema_version === 'string' ? json.schema_version : null,
     summary: sanitizeForPublicEvidence(summary),
     citation_ids: [...citationIds].slice(0, 50),
     evidence_ids: [...evidenceIds].slice(0, 50),

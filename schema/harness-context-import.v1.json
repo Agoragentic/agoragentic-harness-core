@@ -4,12 +4,27 @@
   "title": "Agoragentic Harness Context Import v1",
   "description": "Local context import index for Micro ECF or ECF Core artifacts. It stores refs, hashes, and public-safe summaries only; raw content is not inlined.",
   "type": "object",
-  "required": ["schema", "source", "imported_at", "mode", "artifact_count", "artifacts", "raw_content_inlined", "authority_boundary"],
+  "required": ["schema", "source", "imported_at", "mode", "validation", "artifact_count", "artifacts", "raw_content_inlined", "authority_boundary"],
   "properties": {
     "schema": { "const": "agoragentic.harness.context-import.v1" },
     "source": { "type": "string", "enum": ["micro-ecf", "ecf-core"] },
     "imported_at": { "type": "string" },
     "mode": { "const": "refs_and_hashes_only" },
+    "validation": {
+      "type": "object",
+      "required": ["scope", "status", "ready", "reason", "checked_sources", "checked_at"],
+      "if": { "properties": { "status": { "const": "verified" } } },
+      "then": { "properties": { "ready": { "const": true }, "checked_sources": { "type": "integer", "minimum": 1 } } },
+      "else": { "properties": { "ready": { "const": false } } },
+      "properties": {
+        "scope": { "const": "local_context_sources" },
+        "status": { "enum": ["verified", "incomplete", "invalid", "stale", "unknown"] },
+        "ready": { "type": "boolean" },
+        "reason": { "type": "string" },
+        "checked_sources": { "type": "integer", "minimum": 0 },
+        "checked_at": { "type": "string" }
+      }
+    },
     "artifact_count": { "type": "number", "minimum": 0 },
     "artifacts": { "type": "array", "items": { "type": "object", "required": ["path", "hash"], "additionalProperties": true } },
     "raw_content_inlined": { "const": false },

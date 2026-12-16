@@ -14,6 +14,8 @@ export const REQUIRED_CI_JOBS = Object.freeze([
   'test (20)',
   'test (22)',
   'test (24)',
+  'test (windows-latest, 24)',
+  'test (macos-15, 24)',
 ]);
 
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
