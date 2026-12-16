@@ -102,7 +102,7 @@ test('release verifier accepts the protected-main head with exact successful mat
   assert.equal(result.ci_run_id, 101);
   assert.deepEqual(result.verified_jobs, REQUIRED_CI_JOBS);
   for (const version of [18, 20, 22, 24]) {
-    assert.ok(REQUIRED_CI_JOBS.includes('test (ubuntu-latest, ' + version + ')'));
+    assert.ok(REQUIRED_CI_JOBS.includes('test (' + version + ')'));
   }
   assert.ok(REQUIRED_CI_JOBS.includes('test (windows-latest, 24)'));
   assert.ok(REQUIRED_CI_JOBS.includes('test (macos-15, 24)'));
