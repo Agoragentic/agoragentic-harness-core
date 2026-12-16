@@ -101,6 +101,11 @@ test('release verifier accepts the protected-main head with exact successful mat
   assert.equal(result.protected_branch_commit, TAG_COMMIT);
   assert.equal(result.ci_run_id, 101);
   assert.deepEqual(result.verified_jobs, REQUIRED_CI_JOBS);
+  for (const version of [18, 20, 22, 24]) {
+    assert.ok(REQUIRED_CI_JOBS.includes('test (ubuntu-latest, ' + version + ')'));
+  }
+  assert.ok(REQUIRED_CI_JOBS.includes('test (windows-latest, 24)'));
+  assert.ok(REQUIRED_CI_JOBS.includes('test (macos-15, 24)'));
 
   const runsCall = fixture.calls.find((entry) => entry.includes('/workflows/ci.yml/runs?'));
   const runsUrl = new URL(runsCall, 'https://api.github.test');
@@ -251,31 +256,32 @@ for (const requiredName of REQUIRED_CI_JOBS) {
 }
 
 test('release verifier rejects a missing required job', async () => {
-  const jobs = passingJobs().filter((job) => job.name !== 'test (18)');
+  const missing = REQUIRED_CI_JOBS[0];
+  const jobs = passingJobs().filter((job) => job.name !== missing);
   const fixture = githubFixture({ jobs });
   await assert.rejects(
     verifyReleaseTarget(validInput(), fixture),
-    /must contain exactly one test \(18\) job/,
+    new RegExp(`must contain exactly one ${missing.replace(/[()]/g, '\\$&')} job`),
   );
 });
 
 test('release verifier rejects incomplete or wrong-SHA required jobs', async () => {
   const incomplete = passingJobs().map((job) => (
-    job.name === 'test (20)'
+    job.name === REQUIRED_CI_JOBS[1]
       ? { ...job, status: 'in_progress', conclusion: null }
       : job
   ));
   await assert.rejects(
     verifyReleaseTarget(validInput(), githubFixture({ jobs: incomplete })),
-    /test \(20\) did not complete successfully/,
+    new RegExp(`${REQUIRED_CI_JOBS[1].replace(/[()]/g, '\\$&')} did not complete successfully`),
   );
 
   const wrongSha = passingJobs().map((job) => (
-    job.name === 'test (22)' ? { ...job, head_sha: MAIN_COMMIT } : job
+    job.name === REQUIRED_CI_JOBS[2] ? { ...job, head_sha: MAIN_COMMIT } : job
   ));
   await assert.rejects(
     verifyReleaseTarget(validInput(), githubFixture({ jobs: wrongSha })),
-    /test \(22\) did not complete successfully/,
+    new RegExp(`${REQUIRED_CI_JOBS[2].replace(/[()]/g, '\\$&')} did not complete successfully`),
   );
 });
 
@@ -284,7 +290,7 @@ test('release verifier rejects duplicate required job names', async () => {
   const fixture = githubFixture({ jobs });
   await assert.rejects(
     verifyReleaseTarget(validInput(), fixture),
-    /must contain exactly one test \(18\) job/,
+    new RegExp(`must contain exactly one ${REQUIRED_CI_JOBS[0].replace(/[()]/g, '\\$&')} job`),
   );
 });
 
