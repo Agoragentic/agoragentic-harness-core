@@ -1,3 +1,4 @@
+import { contextBlockers } from './context-import.mjs';
 import path from 'node:path';
 import {
   buildAgentOsExport,
@@ -119,6 +120,13 @@ export async function executeHarnessRun({
     const beforeExportBlock = await dispatchBlockingHook(context, 'before_export');
     if (beforeExportBlock) return beforeExportBlock;
 
+    const [contextIssue] = await contextBlockers(dir);
+    if (contextIssue) {
+      context.blocked = true;
+      context.block_reason = contextIssue.code;
+      await context.emit({ type: 'run_blocked', severity: 'error', summary: contextIssue.message, data: contextIssue });
+      return finishBlockedRun(context);
+    }
     const exportPacket = buildAgentOsExport(project);
     const exportPath = await writeRunArtifact(dir, state, 'agent-os-harness.json', exportPacket);
     context.export_packet = exportPacket;

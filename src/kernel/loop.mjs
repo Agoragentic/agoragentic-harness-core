@@ -1,3 +1,4 @@
+import { contextBlockers } from './context-import.mjs';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
@@ -48,8 +49,10 @@ export async function executeHarnessLoop({
 
   if (run.ok) {
     const project = await loadProject(dir);
-    const packet = buildAgentOsExport(project);
-    exportPath = await writeJsonArtifact(dir, 'agent-os-harness.json', packet);
+    if (!(await contextBlockers(dir)).length) {
+      const packet = buildAgentOsExport(project);
+      exportPath = await writeJsonArtifact(dir, 'agent-os-harness.json', packet);
+    }
     readiness = await checkListingReadiness(project, dir);
     readinessPath = await writeJsonArtifact(dir, 'listing-readiness.json', readiness);
   }
@@ -75,7 +78,7 @@ export async function executeHarnessLoop({
   const ok = run.ok && (!readiness || readiness.status !== 'blocked');
   return {
     ok,
-    status: ok ? 'proposal_ready' : run.status || 'blocked',
+    status: ok ? 'proposal_ready' : run.ok ? 'blocked' : run.status || 'blocked',
     loop: SELLER_LISTING_LOOP_ID,
     run_id: run.run_id,
     run_path: run.run_path,

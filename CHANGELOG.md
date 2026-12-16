@@ -6,6 +6,12 @@
 - Add opt-in shadow observation for generic tool proposals, with a JavaScript adapter, a Python source example, and shared hash fixtures.
 - Add the opt-in `observeMcpToolCall` projection for decoded MCP `tools/call` requests. It is passive local evidence only: the host owns the SDK transport, dispatch, authentication, and any enforcement decision.
 
+## 0.4.3 - 2026-12-15
+
+- Validate imported Micro ECF and ECF Core context snapshots before export, run, loop, and listing-readiness paths.
+- Report stale, incomplete, malformed, and unknown context imports explicitly instead of treating an inventory as ready.
+- Add bounded source freshness checks and CLI regression coverage for the context lifecycle.
+
 ## 0.4.2 - 2026-08-25
 
 - Hardened trusted publishing so an exact version tag must equal the protected `main` head, have successful exact-SHA Node.js 18, 20, 22, and 24 CI, and pass the reviewer-gated `npm-publish` environment before npm publication.

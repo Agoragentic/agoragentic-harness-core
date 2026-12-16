@@ -26,7 +26,9 @@ export async function buildHarnessStatus({ dir = process.cwd() } = {}) {
   const latestReceipt = await readJsonIfExists(path.join(root, 'local-receipt.json'));
   const latestExport = await readJsonIfExists(path.join(root, 'agent-os-harness.json'));
   const listingReadiness = await readJsonIfExists(path.join(root, 'listing-readiness.json'));
-  const blockers = [];
+  const blockers = context.imports.filter(item => !item.validation.ready).map(item => ({
+    code: 'context_not_ready', source: item.source, reason: item.validation.reason,
+  }));
   if (latest?.status === 'blocked' || latest?.status === 'failed') blockers.push({ code: 'latest_run_not_passed', run_id: latest.run_id, status: latest.status });
   if (pendingApprovals.length) blockers.push({ code: 'pending_approvals', count: pendingApprovals.length });
   if (listingReadiness?.status === 'blocked') blockers.push({ code: 'listing_readiness_blocked' });
@@ -49,7 +51,7 @@ export async function buildHarnessStatus({ dir = process.cwd() } = {}) {
     } : null,
     listing_readiness: listingReadiness ? {
       schema: listingReadiness.schema,
-      status: listingReadiness.status || listingReadiness.recommendation || null,
+      status: context.imports.length && !context.ready ? 'blocked' : listingReadiness.status || listingReadiness.recommendation || null,
     } : null,
     pending_approvals: pendingApprovals,
     guard_receipts: guardReceipts,
@@ -77,7 +79,9 @@ export async function buildHarnessStatus({ dir = process.cwd() } = {}) {
       authority_boundary: worktree.authority_boundary,
     },
     blockers,
-    next_actions: nextActions({ latest, pendingApprovals, latestProof, latestReceipt, latestExport, listingReadiness, schedule, worktree, reviewGates }),
+    next_actions: context.imports.length && !context.ready
+      ? ['Rebuild the local context and run context import again.']
+      : nextActions({ latest, pendingApprovals, latestProof, latestReceipt, latestExport, listingReadiness, schedule, worktree, reviewGates }),
     authority_boundary: authorityBoundary(),
   };
 }

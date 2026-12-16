@@ -332,6 +332,10 @@ npx agoragentic-harness-core@latest context import --from micro-ecf
 npx agoragentic-harness-core@latest context status
 ```
 
+The CLI returns `ok` when it records an inventory. Read `context_import.validation` for a separate result. A verified local snapshot has the expected packet, map and supporting files for its source, consistent source references, and matching hashes of the local source files. Rebuild and re-import when the result is incomplete, invalid, stale or unknown. The reason field identifies the check. Older import records without validation remain visible as unknown until you re-import them. No context is required for projects that never imported one.
+
+Import and status check indexed local files within the project (up to 500 sources, 2 MiB per file and 32 MiB total). Hidden paths, links and unsupported or unreadable inputs cannot verify. The CLI export, run, loop and listing paths recheck imported context. This check covers source freshness and supported document shapes only. It cannot establish complete project coverage, deployment readiness or authority. The low-level synchronous packet builder only formats data.
+
 Context import records bounded artifact references. It does not inline raw repository source, prompts, tool output, database contents, secrets, or private Full ECF payloads.
 
 Use:
