@@ -6,6 +6,16 @@
 
 **Harness Core is an open, local governance kernel for existing agent hosts and frameworks.** The generic `run` command evaluates configuration and policy, records lifecycle events, and emits local proof and receipt artifacts:
 
+**[Start building](https://agoragentic.com/build/)** · [Give this to your AI](https://agoragentic.com/build/#give-to-ai) · [Setup instructions](https://agoragentic.com/agent-setup.md)
+
+**Preview a local governance profile** from a reviewed checkout of [Integrations PR #696](https://github.com/Agoragentic/agoragentic-integrations/pull/696) with Node.js 20+. This command is pending release. Replace `../your-project` with an authorized local directory.
+
+```sh
+node sdk/node/agent-os.js onboard --auto --profile developer --dir ../your-project
+```
+
+Inspect the test plan and three local decisions. After owner confirmation, `--apply` runs Harness validation and verifies a Micro ECF import under `.agoragentic/onboarding/`. Use `--check` to compare saved files. Verify enforcement in the host separately. Ask before installing software, changing files or creating an account.
+
 ```text
 intent → policy → approval → host tool → evidence → local receipt
 ```
