@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { observeToolProposal } from 'agoragentic-harness-core/adapters/tool-observe';
+import { observeToolProposal, summarizeToolObservations } from 'agoragentic-harness-core/adapters/tool-observe';
 
 const fixture = JSON.parse(fs.readFileSync(new URL('../examples/frameworks/tool-observe/fixtures.json', import.meta.url), 'utf8'));
 
@@ -22,6 +22,11 @@ test('JavaScript and Python evaluate identical shadow evidence and golden hashes
       },
     }));
   }
-  assert.deepEqual(JSON.parse(python), js);
+  const decoded = JSON.parse(python);
+  assert.deepEqual(decoded, js);
+  const names = [fixture.context.consequence];
+  const report = summarizeToolObservations(decoded, names);
+  assert.deepEqual(report, summarizeToolObservations(js, names));
+  assert.deepEqual(report.consequences[0].shadow, { allow: 1, ask: 1, modify: 1, deny: 1, unavailable: 0 });
   assert.ok(js.every(record => record.status === 'observed'));
 });
