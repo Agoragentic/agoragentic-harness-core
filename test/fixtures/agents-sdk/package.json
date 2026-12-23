@@ -1,0 +1,16 @@
+{
+  "name": "harness-core-openai-function-observe-fixture",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test observe.test.mjs"
+  },
+  "devDependencies": {
+    "@openai/agents-core": "0.25.0",
+    "zod": "4.6.7"
+  }
+}

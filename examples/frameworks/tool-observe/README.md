@@ -52,3 +52,50 @@ const evidence = observeMcpToolCall({
 The request must be a decoded MCP `tools/call` message. `hostContext` supplies the generic context fields, except `tool`, `operation`, `framework`, and `adapter_version`, which the adapter derives and rejects when supplied by the caller. The adapter binds the trusted server reference, tool name, and decoded arguments hash into the generic shadow request. Keep the returned observation promise on the evidence path rather than awaiting it in the host dispatch path; the host must call its own SDK client or server handler independently. This projection creates no client, server, transport, authentication, approval, enforcement, or execution path. The resulting evidence is local, non-authoritative, and does not prove that the host dispatched the call or that an external effect occurred.
 
 The official MCP SDK round-trip fixture is isolated under `test/fixtures/mcp-sdk` and is not a main-package dependency. Validate it with Node 20, 22, and 24 using `npm ci --prefix test/fixtures/mcp-sdk --ignore-scripts --engine-strict --strict-peer-deps` followed by `npm test --prefix test/fixtures/mcp-sdk`; Node 18 retains the dependency-free projection coverage.
+
+## OpenAI Agents SDK for JavaScript
+
+Use `observeOpenAIFunctionCall` inside a local function tool's `execute` callback.
+The host supplies a binding for the registered function and its canonical action.
+Pass the SDK's validated input, which can include defaults. Do not spread model
+arguments into the binding or the context. The observer ignores the raw argument
+string and the SDK's run context.
+
+```js
+import { observeOpenAIFunctionCall } from 'agoragentic-harness-core/adapters/tool-observe';
+
+// Define this binding in the trusted tool registry.
+const binding = { name: 'read_note', tool: localNoteToolRef, operation: 'read' };
+
+function execute(input, _runContext, details) {
+  const evidence = observeOpenAIFunctionCall({
+    mode: 'observe', binding, context: hostContext, input,
+    toolCall: details?.toolCall, assess: localAssessor,
+  });
+  void evidence.then(recordLocalObservation).catch(reportObservationFailure);
+  return readNote(input);
+}
+```
+
+Supply the same host context as for MCP, omitting `tool`, `operation`, `framework`
+and `adapter_version`. The tool reference and operation come from the binding.
+Use a common reference only when the actions really are equivalent. The SDK
+function name must match the registration. This preview accepts direct,
+unnamespaced local function calls with decoded JSON object input. Missing,
+unsupported or malformed calls produce an unavailable observation. An unavailable
+assessor cannot grant authority. The host handles its own approvals, deadlines,
+cancellation, results and local evidence retention.
+
+The isolated fixture uses `@openai/agents-core` 0.25.0 and Zod 4.6.7 on Node 22
+or newer. It invokes a local function without a model, credentials or provider.
+It compares the action hash with an equivalent decoded MCP request and keeps
+the request hashes distinct. Run it from the source checkout.
+
+```sh
+npm ci --prefix test/fixtures/agents-sdk --ignore-scripts --engine-strict --strict-peer-deps
+npm test --prefix test/fixtures/agents-sdk
+```
+
+Harness itself keeps Node 18 support and has no runtime dependency on the SDK.
+This fixture covers the callback boundary only. Hosted execution, enforcement
+and other SDK versions have separate qualification requirements.

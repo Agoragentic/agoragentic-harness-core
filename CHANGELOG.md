@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an opt-in observer for local OpenAI Agents JS function callbacks and an isolated fixture for action parity with MCP. The host keeps execution authority.
+
 - Add a private review step for project-scoped Memory proposals. It checks fresh evidence and both snapshots and leaves every decision with the owner.
 
 - Pin the AHP observer's `ws` dependency to 8.23.0 for GHSA-37g9-w4hg-h9qr and add bounded loopback automatic-pong backpressure regression coverage. Node 18 support and observer-only authority remain unchanged. This source fix does not update the previously published 0.4.2 package; a separately approved release is still required.

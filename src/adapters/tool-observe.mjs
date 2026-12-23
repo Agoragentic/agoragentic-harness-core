@@ -232,3 +232,49 @@ export async function observeMcpToolCall({ mode = 'off', request, server, contex
 
   return observeToolProposal({ mode, context: proposal, arguments: args, assess });
 }
+
+/**
+ * Observe the validated input of a direct OpenAI Agents JS function callback.
+ * The host registers the name, canonical tool reference and operation together.
+ * Never parse the wire arguments or forward the SDK's runtime context.
+ */
+export async function observeOpenAIFunctionCall(options = {}) {
+  const { mode = 'off' } = options;
+  if (mode === 'off') return null;
+  if (mode !== 'observe') throw new RangeError('Unsupported tool observation mode');
+
+  try {
+    const { binding, toolCall, input, context, assess } = options;
+    const registered = dataFields(binding);
+    const name = registered.name?.value;
+    if (typeof name !== 'string' || !/^[A-Za-z0-9_-]{1,64}(?![\s\S])/.test(name)) invalid();
+    const call = dataFields(toolCall);
+    if (call.type?.value !== 'function_call' || call.name?.value !== name ||
+        call.namespace?.value !== undefined || typeof call.arguments?.value !== 'string' ||
+        typeof call.callId?.value !== 'string' || !call.callId.value ||
+        (call.status?.value !== undefined && call.status.value !== 'completed')) invalid();
+    if (call.caller?.value !== undefined && dataFields(call.caller.value).type?.value !== 'direct') invalid();
+    dataFields(input);
+
+    const fields = dataFields(context);
+    for (const key of ['tool', 'operation', 'framework', 'adapter_version']) {
+      if (Object.hasOwn(fields, key)) invalid();
+    }
+    const proposal = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value]));
+    return observeToolProposal({
+      mode,
+      context: {
+        ...proposal,
+        tool: ref(registered.tool?.value),
+        operation: label(registered.operation?.value),
+        framework: 'openai-agents-js',
+        adapter_version: '1',
+      },
+      arguments: input,
+      // Snapshot the action now, then let the callback continue before assessment.
+      assess: (request, hash) => Promise.resolve().then(() => assess(request, hash)),
+    });
+  } catch {
+    return observeToolProposal({ mode });
+  }
+}
