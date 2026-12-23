@@ -159,6 +159,8 @@ try {
           && ahpModule.AHP_OBSERVER_SUPPORTED_PROTOCOL_VERSIONS.length === 1
           && ahpModule.AHP_OBSERVER_SUPPORTED_PROTOCOL_VERSIONS[0] === '0.8.0'
           && Object.values(ahpModule.AHP_OBSERVER_AUTHORITY_FLAGS).every((value) => value === false),
+        langchainObserve: typeof observeModule.observeLangChainToolCall === 'function'
+          && await observeModule.observeLangChainToolCall() === null,
         openaiObserve: typeof observeModule.observeOpenAIFunctionCall === 'function'
           && await observeModule.observeOpenAIFunctionCall() === null,
         mcpObserve: typeof observeModule.observeMcpToolCall === 'function'
@@ -167,7 +169,7 @@ try {
       }));
     `,
   ], consumer));
-  if (!importCheck.run || !importCheck.registry || !importCheck.memoryRefinement || !importCheck.memorySkillOpt || !importCheck.ahpObserver || !importCheck.mcpObserve || !importCheck.openaiObserve || !importCheck.schemas) {
+  if (!importCheck.run || !importCheck.registry || !importCheck.memoryRefinement || !importCheck.memorySkillOpt || !importCheck.ahpObserver || !importCheck.mcpObserve || !importCheck.openaiObserve || !importCheck.langchainObserve || !importCheck.schemas) {
     fail(`installed package subpath import failed: ${JSON.stringify(importCheck)}`);
   }
 

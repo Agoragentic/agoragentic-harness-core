@@ -49,7 +49,10 @@ jobs:
           npm ci --prefix test/fixtures/mcp-sdk --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund
           npm test --prefix test/fixtures/mcp-sdk
       - if: matrix.node-version != 18 && matrix.node-version != 20
-        name: Observe a local OpenAI Agents function callback
+        name: Compare local OpenAI Agents and LangChain tool callbacks
+        env:
+          LANGSMITH_TRACING: 'false'
+          LANGCHAIN_TRACING_V2: 'false'
         run: |
           npm ci --prefix test/fixtures/agents-sdk --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund
           npm test --prefix test/fixtures/agents-sdk

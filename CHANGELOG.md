@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add opt-in observation for LangChain JS structured tool callbacks. Compare their validated actions with local OpenAI Agents callbacks while each host controls execution.
+
 - Add an opt-in observer for local OpenAI Agents JS function callbacks and an isolated fixture for action parity with MCP. The host keeps execution authority.
 
 - Add a private review step for project-scoped Memory proposals. It checks fresh evidence and both snapshots and leaves every decision with the owner.

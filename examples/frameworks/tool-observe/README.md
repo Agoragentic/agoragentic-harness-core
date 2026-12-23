@@ -99,3 +99,49 @@ npm test --prefix test/fixtures/agents-sdk
 Harness itself keeps Node 18 support and has no runtime dependency on the SDK.
 This fixture covers the callback boundary only. Hosted execution, enforcement
 and other SDK versions have separate qualification requirements.
+
+## LangChain JS structured tools
+
+Attach `observeLangChainToolCall` inside a local [LangChain tool callback](https://docs.langchain.com/oss/javascript/langchain/tools).
+Keep the name, canonical tool reference and operation in the host registry.
+The observation uses the validated callback input, including schema defaults
+and transformations. Supply only the tool call from the callback configuration.
+Keep credentials, metadata and the rest of the configuration outside the observer.
+
+```js
+import { tool } from '@langchain/core/tools';
+import { z } from 'zod';
+import { observeLangChainToolCall } from 'agoragentic-harness-core/adapters/tool-observe';
+
+const binding = { name: 'read_note', tool: localNoteToolRef, operation: 'read' };
+const noteTool = tool((input, config) => {
+  const evidence = observeLangChainToolCall({
+    mode: 'observe', binding, context: hostContext, input,
+    toolCall: config?.toolCall, assess: localAssessor,
+  });
+  void evidence.then(recordLocalObservation).catch(reportObservationFailure);
+  return readNote(input);
+}, {
+  name: binding.name,
+  description: 'Read a local note',
+  schema: z.object({ note: z.string().trim() }),
+});
+
+await noteTool.invoke({
+  type: 'tool_call', name: binding.name, id: 'example', args: { note: 'sample' },
+});
+```
+
+Use the same host context and binding rules as the OpenAI example. This
+preview requires an object input and a structured `tool_call` with a matching
+registered name, a nonempty string ID and an arguments object. Calling a tool
+with just the arguments omits the call envelope and yields an unavailable
+observation. The host still owns execution and any authorization checks.
+
+The two local callbacks in `test/fixtures/agents-sdk` use `@langchain/core`
+1.5.7 and `@openai/agents-core` 0.25.0 with Zod 4.6.7. The commands above
+run both on Node 22 or newer. The fixture compares action hashes after input
+validation, keeps framework-specific request hashes distinct and lets both
+hosts return while assessment is pending. It covers local callbacks only.
+LangGraph execution, remote tracing, hosted models and enforcement remain
+outside this test.
