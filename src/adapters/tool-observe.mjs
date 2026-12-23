@@ -278,6 +278,32 @@ export async function observeLangChainToolCall(options = {}) {
   }
 }
 
+/**
+ * Observe the validated input of a direct Anthropic JS client tool.
+ * The block identifies the registration. The host owns the tool runner.
+ */
+export async function observeAnthropicToolUse(options = {}) {
+  const { mode = 'off' } = options;
+  if (mode === 'off') return null;
+  if (mode !== 'observe') throw new RangeError('Unsupported tool observation mode');
+
+  try {
+    const { binding, toolUse, input, context, assess } = options;
+    const { registered, call } = registeredToolCall(binding, toolUse);
+    if (call.type?.value !== 'tool_use' ||
+        typeof call.id?.value !== 'string' || !call.id.value.trim() ||
+        (call.toolset_name?.value !== undefined && call.toolset_name.value !== null)) invalid();
+    if (call.caller?.value !== undefined) {
+      const caller = dataFields(call.caller.value);
+      if (caller.type?.value !== 'direct' || Object.keys(caller).length !== 1) invalid();
+    }
+    dataFields(call.input?.value);
+    return observeBoundInput(mode, registered, 'anthropic-js', input, context, assess);
+  } catch {
+    return observeToolProposal({ mode });
+  }
+}
+
 function registeredToolCall(binding, toolCall) {
   const registered = dataFields(binding);
   const name = registered.name?.value;

@@ -145,3 +145,44 @@ validation, keeps framework-specific request hashes distinct and lets both
 hosts return while assessment is pending. It covers local callbacks only.
 LangGraph execution, remote tracing, hosted models and enforcement remain
 outside this test.
+
+## Anthropic JS client tools
+
+Use `observeAnthropicToolUse` in the `run` callback of a local
+[Anthropic tool runner](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner)
+tool. Supply the validated callback input and the SDK's tool-use block separately.
+Keep the binding and host context in the trusted registry, as in the OpenAI example.
+
+```js
+import { betaZodTool } from '@anthropic-ai/sdk/helpers/beta/zod';
+import { z } from 'zod';
+import { observeAnthropicToolUse } from 'agoragentic-harness-core/adapters/tool-observe';
+
+const binding = { name: 'read_note', tool: localNoteToolRef, operation: 'read' };
+const noteTool = betaZodTool({
+  name: binding.name,
+  description: 'Read a local note',
+  inputSchema: z.object({ note: z.string().trim() }),
+  run(input, details) {
+    const evidence = observeAnthropicToolUse({
+      mode: 'observe', binding, context: hostContext, input,
+      toolUse: details?.toolUse, assess: localAssessor,
+    });
+    void evidence.then(recordLocalObservation).catch(reportObservationFailure);
+    return readNote(input);
+  },
+});
+```
+
+The host owns registration, validation, execution and authorization. The observer
+accepts a direct `tool_use` block with a matching name, nonblank ID and object
+input. The caller may be absent or `{ type: 'direct' }`. The toolset name must be
+absent or null. Server tools, toolset members and programmatic callers produce
+an unavailable observation. Pass only a validated JSON object as `input`.
+The observer hashes that object and leaves the raw block out of the evidence.
+
+The same Node 22+ fixture commands above run the `@anthropic-ai/sdk` 1.25.0 beta
+tool runner with in-memory responses. The test checks a valid callback, a rejected
+input, and agreement with an equivalent MCP action while the host controls
+dispatch. The test makes no provider requests. This observer is independent of
+the Claude Code pre-tool hook.

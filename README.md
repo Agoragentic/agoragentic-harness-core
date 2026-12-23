@@ -195,7 +195,7 @@ List the packaged adapter contracts:
 npx agoragentic-harness-core@latest adapters
 ```
 
-Claude Code reports `status: "enforcement"` for its packaged live pre-tool decision hook. The source tree also reports OpenCode enforcement through `@agoragentic/opencode`, limited to its exact contract fixture and local tests. The `ahp`, `tool_observe`, `mcp_tool_observe`, `openai_function_observe` and `langchain_tool_observe` source entries report `status: "observer"` with `authority: "local_no_spend_observation_only"`. Every other catalog entry reports `status: "stub"` with `authority: "local_no_spend_mapping_only"`. Stub entries are mapping contracts, not executable framework adapters.
+Claude Code reports `status: "enforcement"` for its packaged live pre-tool decision hook. The source tree also reports OpenCode enforcement through `@agoragentic/opencode`, limited to its exact contract fixture and local tests. The `ahp`, `tool_observe`, `mcp_tool_observe`, `openai_function_observe`, `langchain_tool_observe` and `anthropic_tool_observe` source entries report `status: "observer"` with `authority: "local_no_spend_observation_only"`. Every other catalog entry reports `status: "stub"` with `authority: "local_no_spend_mapping_only"`. Stub entries are mapping contracts, not executable framework adapters.
 
 Public declarative mapping examples live in [the repository examples directory](examples/frameworks/) and cover:
 
@@ -231,6 +231,8 @@ The same public `agoragentic-harness-core/adapters/tool-observe` subpath exports
 The [OpenAI Agents JS example](examples/frameworks/tool-observe/README.md#openai-agents-sdk-for-javascript) uses `observeOpenAIFunctionCall` with validated input from a local function tool. The opt-in observer records a shadow assessment and leaves execution with the host. The source fixture pins `@openai/agents-core` 0.25.0 and runs without a provider. It covers direct callbacks only.
 
 The [LangChain JS example](examples/frameworks/tool-observe/README.md#langchain-js-structured-tools) uses `observeLangChainToolCall` inside a structured tool callback. The source fixture pins `@langchain/core` 1.5.7 and checks that equivalent validated inputs from both SDKs produce the same action hash. The host keeps execution authority. The LangGraph entry remains a mapping example.
+
+The [Anthropic JS example](examples/frameworks/tool-observe/README.md#anthropic-js-client-tools) uses `observeAnthropicToolUse` for local client tool callbacks. The fixture runs `@anthropic-ai/sdk` 1.25.0 with in-memory responses and compares the validated action with MCP. The host controls dispatch. The Claude Code enforcement hook is separate.
 
 ### Microsoft Agent Host Protocol observation
 
