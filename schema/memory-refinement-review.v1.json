@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://agoragentic.com/schema/memory-refinement-review.v1.json",
+  "title": "Private Harness review of a Memory proposal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "status", "proposal_id", "candidate_digest", "kind", "scope", "plane",
+    "baseline_generation", "baseline_hash", "after_hash", "evidence_refs",
+    "capability_delta", "authority_delta", "budget_delta", "persistence_delta",
+    "adoption_authorized", "activation_authorized", "skill_publication_authorized",
+    "code_execution_authorized", "network_authorized", "credential_authorized",
+    "payment_authorized", "deployment_authorized", "trust_mutation_authorized", "action_executed"
+  ],
+  "properties": {
+    "schema": { "const": "agoragentic.harness.memory-refinement-review.v1" },
+    "status": { "const": "requires_owner_review" },
+    "proposal_id": { "type": "string", "pattern": "^candidate_[a-f0-9]{32}$" },
+    "candidate_digest": { "$ref": "#/definitions/hash" },
+    "kind": { "enum": ["procedure", "prompt", "memory", "skill_description", "child_profile"] },
+    "scope": { "const": "project" },
+    "plane": { "const": "adaptive_overlay" },
+    "baseline_generation": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "baseline_hash": { "$ref": "#/definitions/hash" },
+    "after_hash": { "$ref": "#/definitions/hash" },
+    "evidence_refs": {
+      "type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["project_ref", "repo_ref", "claim_id", "evidence_id"],
+        "properties": {
+          "project_ref": { "type": "string", "pattern": "^project_[a-f0-9]{32}$" },
+          "repo_ref": { "type": "string", "pattern": "^repo_[a-f0-9]{32}$" },
+          "claim_id": { "type": "string", "pattern": "^mem_[a-f0-9]{32}$" },
+          "evidence_id": { "type": "string", "pattern": "^ev_[a-f0-9]{32}$" }
+        }
+      }
+    },
+    "capability_delta": { "const": "requires_review" },
+    "authority_delta": { "const": "requires_review" },
+    "budget_delta": { "const": "requires_review" },
+    "persistence_delta": { "const": "requires_review" },
+    "adoption_authorized": { "const": false },
+    "activation_authorized": { "const": false },
+    "skill_publication_authorized": { "const": false },
+    "code_execution_authorized": { "const": false },
+    "network_authorized": { "const": false },
+    "credential_authorized": { "const": false },
+    "payment_authorized": { "const": false },
+    "deployment_authorized": { "const": false },
+    "trust_mutation_authorized": { "const": false },
+    "action_executed": { "const": false }
+  },
+  "definitions": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

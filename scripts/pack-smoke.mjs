@@ -142,6 +142,7 @@ try {
       import { createRequire } from 'node:module';
       const runModule = await import('agoragentic-harness-core/kernel/run');
       const registryModule = await import('agoragentic-harness-core/kernel/middleware-registry');
+      const refinement = await import('agoragentic-harness-core/memory-refinement');
       const memorySkillOptModule = await import('agoragentic-harness-core/memory-skillopt');
       const ahpModule = await import('agoragentic-harness-core/adapters/ahp');
       const observeModule = await import('agoragentic-harness-core/adapters/tool-observe');
@@ -151,6 +152,7 @@ try {
       console.log(JSON.stringify({
         run: typeof runModule.executeHarnessRun === 'function',
         registry: typeof registryModule.MiddlewareRegistry === 'function',
+        memoryRefinement: typeof refinement.reviewMemoryRefinement === 'function',
         memorySkillOpt: typeof memorySkillOptModule.buildSkillOptTaskDraft === 'function',
         ahpObserver: typeof ahpModule.observeAhp === 'function'
           && typeof ahpModule.validateAhpObservationConfig === 'function'
@@ -163,7 +165,7 @@ try {
       }));
     `,
   ], consumer));
-  if (!importCheck.run || !importCheck.registry || !importCheck.memorySkillOpt || !importCheck.ahpObserver || !importCheck.mcpObserve || !importCheck.schemas) {
+  if (!importCheck.run || !importCheck.registry || !importCheck.memoryRefinement || !importCheck.memorySkillOpt || !importCheck.ahpObserver || !importCheck.mcpObserve || !importCheck.schemas) {
     fail(`installed package subpath import failed: ${JSON.stringify(importCheck)}`);
   }
 
