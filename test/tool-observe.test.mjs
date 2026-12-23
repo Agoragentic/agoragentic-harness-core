@@ -19,7 +19,10 @@ function assertObservation(receipt) {
 
 test('the report schema closes the output and keeps all authority flags false', async () => {
   const file = new URL('../schema/tool-observation-report.v1.json', import.meta.url);
-  const check = new Ajv().compile(JSON.parse(fs.readFileSync(file, 'utf8')));
+  const registry = new Ajv().addSchema(schema);
+  registry.addSchema(JSON.parse(fs.readFileSync(file, 'utf8')));
+  const check = registry.getSchema('https://agoragentic.com/schema/tool-observation-report.v1.json');
+  assert.equal(typeof check, 'function');
   const record = await observeToolProposal({ mode: 'observe', context, arguments: args });
   for (const names of [[], [context.consequence]]) {
     const report = summarizeToolObservations([record], names);

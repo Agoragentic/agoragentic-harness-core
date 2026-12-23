@@ -1,5 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://agoragentic.com/schema/tool-observation-report.v1.json",
   "title": "Local tool observation report",
   "description": "Advisory review of one sample. Counts records and groups unnamed consequences together. Does not grant authority or establish execution.",
   "type": "object",
