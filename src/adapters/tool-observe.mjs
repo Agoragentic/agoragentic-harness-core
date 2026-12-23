@@ -245,36 +245,67 @@ export async function observeOpenAIFunctionCall(options = {}) {
 
   try {
     const { binding, toolCall, input, context, assess } = options;
-    const registered = dataFields(binding);
-    const name = registered.name?.value;
-    if (typeof name !== 'string' || !/^[A-Za-z0-9_-]{1,64}(?![\s\S])/.test(name)) invalid();
-    const call = dataFields(toolCall);
-    if (call.type?.value !== 'function_call' || call.name?.value !== name ||
+    const { registered, call } = registeredToolCall(binding, toolCall);
+    if (call.type?.value !== 'function_call' ||
         call.namespace?.value !== undefined || typeof call.arguments?.value !== 'string' ||
         typeof call.callId?.value !== 'string' || !call.callId.value ||
         (call.status?.value !== undefined && call.status.value !== 'completed')) invalid();
     if (call.caller?.value !== undefined && dataFields(call.caller.value).type?.value !== 'direct') invalid();
-    dataFields(input);
-
-    const fields = dataFields(context);
-    for (const key of ['tool', 'operation', 'framework', 'adapter_version']) {
-      if (Object.hasOwn(fields, key)) invalid();
-    }
-    const proposal = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value]));
-    return observeToolProposal({
-      mode,
-      context: {
-        ...proposal,
-        tool: ref(registered.tool?.value),
-        operation: label(registered.operation?.value),
-        framework: 'openai-agents-js',
-        adapter_version: '1',
-      },
-      arguments: input,
-      // Snapshot the action now, then let the callback continue before assessment.
-      assess: (request, hash) => Promise.resolve().then(() => assess(request, hash)),
-    });
+    return observeBoundInput(mode, registered, 'openai-agents-js', input, context, assess);
   } catch {
     return observeToolProposal({ mode });
   }
+}
+
+/**
+ * Observe a structured LangChain JS tool callback after schema validation.
+ * The call identifies the registration. Only the validated input is hashed.
+ */
+export async function observeLangChainToolCall(options = {}) {
+  const { mode = 'off' } = options;
+  if (mode === 'off') return null;
+  if (mode !== 'observe') throw new RangeError('Unsupported tool observation mode');
+
+  try {
+    const { binding, toolCall, input, context, assess } = options;
+    const { registered, call } = registeredToolCall(binding, toolCall);
+    if (call.type?.value !== 'tool_call' ||
+        typeof call.id?.value !== 'string' || !call.id.value.trim()) invalid();
+    dataFields(call.args?.value);
+    return observeBoundInput(mode, registered, 'langchain-js', input, context, assess);
+  } catch {
+    return observeToolProposal({ mode });
+  }
+}
+
+function registeredToolCall(binding, toolCall) {
+  const registered = dataFields(binding);
+  const name = registered.name?.value;
+  if (typeof name !== 'string' || !/^[A-Za-z0-9_-]{1,64}(?![\s\S])/.test(name)) invalid();
+  const call = dataFields(toolCall);
+  if (call.name?.value !== name) invalid();
+  return { registered, call };
+}
+
+function observeBoundInput(mode, registered, framework, input, context, assess) {
+  dataFields(input);
+
+  const fields = dataFields(context);
+  for (const key of ['tool', 'operation', 'framework', 'adapter_version']) {
+    if (Object.hasOwn(fields, key)) invalid();
+  }
+  const proposal = Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value]));
+  return observeToolProposal({
+    mode,
+    context: {
+      ...proposal,
+      tool: ref(registered.tool?.value),
+      operation: label(registered.operation?.value),
+      framework,
+      adapter_version: '1',
+    },
+    arguments: input,
+    // Snapshot the action now, then let the callback continue before assessment.
+    assess: (request, hash) => Promise.resolve().then(() => assess(request, hash)),
+  });
 }
