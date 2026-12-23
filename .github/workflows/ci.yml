@@ -41,12 +41,18 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             test/fixtures/mcp-sdk/package-lock.json
+            test/fixtures/agents-sdk/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm test
       - if: matrix.node-version != 18
         run: |
           npm ci --prefix test/fixtures/mcp-sdk --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund
           npm test --prefix test/fixtures/mcp-sdk
+      - if: matrix.node-version != 18 && matrix.node-version != 20
+        name: Observe a local OpenAI Agents function callback
+        run: |
+          npm ci --prefix test/fixtures/agents-sdk --ignore-scripts --engine-strict --strict-peer-deps --no-audit --no-fund
+          npm test --prefix test/fixtures/agents-sdk
       - if: matrix.node-version == 22
         run: |
           python3 --version
