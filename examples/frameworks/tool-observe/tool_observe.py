@@ -11,6 +11,7 @@ _HASH_FORMAT = "agoragentic.control-json-binary64.v1"
 _MAX_BYTES = 65_536
 _UNSET = object()
 _REF = re.compile(r"sha256:[a-f0-9]{64}")
+_CREWAI_NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _LABEL = re.compile(r"[a-z0-9][a-z0-9._:-]{0,63}")
 _TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z")
 _REQUIRED_REFS = (
@@ -28,6 +29,8 @@ def _invalid():
 
 
 def _bytes(value, state):
+    if len(value) > _MAX_BYTES - state["bytes"]:
+        _invalid()
     encoded = value.encode("utf-8")
     state["bytes"] += len(encoded)
     if state["bytes"] > _MAX_BYTES:
@@ -152,14 +155,13 @@ def _decision(request, request_hash, assessment):
     return decision
 
 
-def observe_tool_proposal(*, mode="off", context=None, arguments=_UNSET, assess=None):
-    """Return shadow evidence. The host retains the original arguments and dispatch."""
-    if type(mode) is not str:
+def _observing(mode):
+    if type(mode) is not str or mode not in ("off", "observe"):
         raise ValueError("Unsupported tool observation mode")
-    if mode == "off":
-        return None
-    if mode != "observe":
-        raise ValueError("Unsupported tool observation mode")
+    return mode == "observe"
+
+
+def _capture(propose):
     result = {
         "schema": "agoragentic.control-observation.v1",
         "hash_format": _HASH_FORMAT,
@@ -173,12 +175,20 @@ def observe_tool_proposal(*, mode="off", context=None, arguments=_UNSET, assess=
         "decision": None,
     }
     try:
-        request = _request(context, arguments)
+        request = propose()
         result["request_hash"] = control_value_hash(request)
         result["request"] = request
-    except (TypeError, ValueError):
+    except Exception:
+        # A malformed callback must not interrupt the host or expose diagnostics.
         return result
     result["reason"] = "assessment_unavailable"
+    return result
+
+
+def _finish(result, assess):
+    request = result["request"]
+    if request is None:
+        return result
     try:
         assessment = assess(json.loads(_json(request)), result["request_hash"])
         result["decision"] = _decision(request, result["request_hash"], assessment)
@@ -188,3 +198,48 @@ def observe_tool_proposal(*, mode="off", context=None, arguments=_UNSET, assess=
         # A missing or invalid shadow assessment remains unavailable.
         pass
     return result
+
+
+def observe_tool_proposal(*, mode="off", context=None, arguments=_UNSET, assess=None):
+    """Return shadow evidence. The host retains the original arguments and dispatch."""
+    if not _observing(mode):
+        return None
+    return _finish(_capture(lambda: _request(context, arguments)), assess)
+
+
+def _crewai_request(binding, context, registered_tool, call):
+    if (type(binding) is not dict or any(type(key) is not str for key in binding)
+            or binding.keys() != {"name", "tool", "operation"}):
+        _invalid()
+    if (type(context) is not dict or any(type(key) is not str for key in context)
+            or context.keys() & {"tool", "operation", "framework", "adapter_version"}):
+        _invalid()
+
+    # Read the data attributes of a before-tool hook. A name alone is insufficient.
+    fields = vars(call)
+    if (registered_tool is None or fields["tool"] is not registered_tool
+            or fields.get("tool_result") is not None or fields.get("raw_tool_result") is not None
+            or type(fields["tool_input"]) is not dict):
+        _invalid()
+    name = _match(_CREWAI_NAME, binding["name"])
+    if (_match(_CREWAI_NAME, fields["tool_name"]) != name
+            or _match(_CREWAI_NAME, registered_tool.name) != name):
+        _invalid()
+    return _request({
+        **context, "framework": "crewai-python", "adapter_version": "1",
+        "tool": binding["tool"], "operation": binding["operation"],
+    }, fields["tool_input"])
+
+
+def capture_crewai_tool_call(*, mode="off", binding=None, context=None, registered_tool=None, call=None):
+    """Snapshot a proposal and return a deferred evidence function, never a hook verdict."""
+    if not _observing(mode):
+        return None
+    result = _capture(lambda: _crewai_request(binding, context, registered_tool, call))
+    # Retain only the redacted snapshot, even when assessment is deferred past dispatch.
+    snapshot = _json(result)
+
+    def finish(assess=None):
+        return _finish(json.loads(snapshot), assess)
+
+    return finish

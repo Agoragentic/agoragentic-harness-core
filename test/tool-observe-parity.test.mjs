@@ -25,3 +25,13 @@ test('JavaScript and Python evaluate identical shadow evidence and golden hashes
   assert.deepEqual(JSON.parse(python), js);
   assert.ok(js.every(record => record.status === 'observed'));
 });
+
+test('CrewAI Python source observer stays separate from the declarative mapping', async () => {
+  const { adapterCatalog } = await import('agoragentic-harness-core/adapters');
+  const entries = adapterCatalog();
+  const entry = entries.find(item => item.id === 'crewai_tool_observe');
+  assert.equal(entry.status, 'observer');
+  assert.equal(entry.authority, 'local_no_spend_observation_only');
+  assert.equal(entry.entrypoint, 'examples/frameworks/tool-observe/tool_observe.py#capture_crewai_tool_call');
+  assert.equal(entries.find(item => item.id === 'crewai').status, 'stub');
+});

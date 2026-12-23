@@ -146,6 +146,56 @@ hosts return while assessment is pending. It covers local callbacks only.
 LangGraph execution, remote tracing, hosted models and enforcement remain
 outside this test.
 
+## CrewAI Python pre-tool hooks
+
+Use `capture_crewai_tool_call` from `tool_observe.py` in a local
+[CrewAI before-tool hook](https://docs.crewai.com/v1.15.52/en/learn/tool-hooks).
+The hook snapshots the proposed arguments at that point in the hook chain.
+Later hooks may edit them or block the tool. Validation, defaults and final
+dispatch belong to the host. Compare action hashes only for equivalent inputs
+at the same stage.
+
+```python
+from collections import deque
+from tool_observe import capture_crewai_tool_call
+
+# Keep the exact registered CrewStructuredTool and its binding in the host.
+binding = {"name": "read_note", "tool": local_note_tool_ref, "operation": "read"}
+pending = deque(maxlen=16)
+
+def before_read(call):
+    if call.tool is note_tool:
+        pending.append(capture_crewai_tool_call(
+            mode="observe", binding=binding, registered_tool=note_tool,
+            context=fresh_host_context(), call=call,
+        ))
+    return None
+```
+
+Install the hook in the host's scope only when observing. Produce a fresh
+trusted context for each proposal, omitting `framework`, `adapter_version`,
+`tool` and `operation`. The binding name must match the registered tool and
+the hook name exactly, using 1–64 ASCII letters, digits, underscores or hyphens.
+Keep model arguments out of this context. Use plain decoded JSON objects as
+inputs. Missing or mismatched bindings produce unavailable evidence.
+
+On a separate local evidence path, call `pending.popleft()(local_assessor)`
+for each retained proposal. This sample discards the oldest entry when full.
+The deferred function retains hashes and approved context fields. It omits
+raw inputs, the tool, the crew and the callback. Off mode returns `None`.
+An invalid or unavailable assessment has no decision. The host manages time
+limits, sampling and retention. Never return the shadow assessment as the
+hook verdict or use it as proof of execution.
+
+Run `npm run test:observe-parity` to exercise the Python boundary without
+CrewAI. For the optional SDK test, use a clean Python 3.12 environment with
+`crewai==1.15.54` and `crewai-core==1.15.54`. From the source checkout, run
+`python -I -B test/fixtures/crewai/observe.py`. The test explicitly runs
+the SDK hook dispatcher followed by local structured tool invocation when
+permitted. It compares normal, edited and blocked proposals with observation
+off and on. It uses no model, provider or live crew. Other versions, agent
+execution and enforcement require separate checks.
+
 ## Anthropic JS client tools
 
 Use `observeAnthropicToolUse` in the `run` callback of a local
