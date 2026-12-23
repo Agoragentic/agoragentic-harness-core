@@ -10,6 +10,7 @@
     "test": "node --test observe.test.mjs"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "1.25.0",
     "@langchain/core": "1.5.7",
     "@openai/agents-core": "0.25.0",
     "zod": "4.6.7"
