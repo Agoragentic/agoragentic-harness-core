@@ -309,6 +309,43 @@ Harness Core can convert an explicit operator-supplied selection of public, evid
 
 The bridge does not run SkillOpt, call a provider, mark tasks reviewed, adopt or publish a skill, mutate Memory, or spend. Generated tasks always start with `reviewed: false`, and the pinned SkillOpt backend refuses them until a human reviews and deliberately changes that field. See [Agoragentic Memory to SkillOpt bridge](MEMORY_SKILLOPT.md).
 
+### Review a Memory refinement proposal
+
+In this source revision, a trusted local host can pass one compact JSON proposal to
+`agoragentic-harness-core/memory-refinement`. Use the
+[Memory v1 reader](https://github.com/Agoragentic/agoragentic-memory/blob/fd32aef898de7678f7d08312b5cce8632c686a82/docs/REFINEMENT_PROPOSALS.md)
+with the original, independently retained request. Supply the project and repository
+IDs, generation and SHA-256 from the authoritative local snapshot. Use Memory's
+normalized IDs (1–512 UTF-16 units, NFC, forward slashes, no outer spaces or
+control characters). The Memory reader rejects sensitive IDs. The host owns the
+readers and both byte arrays. Never take them from the incoming proposal.
+
+```js
+import { reviewMemoryRefinement } from 'agoragentic-harness-core/memory-refinement';
+
+const review = await reviewMemoryRefinement(proposalJson, {
+  readBaseline: () => snapshots.currentBinding(),
+  regenerate: baseline => readRefinementProposal(ledger, retainedRequest, baseline),
+  rollbackBytes,
+  proposedBytes,
+});
+```
+
+Use `JSON.stringify(candidate)` without formatting (maximum 16 KiB). Each snapshot
+must be a `Uint8Array` or Buffer of at most 2 MiB. Harness checks the exact bytes,
+the repository and project bindings, the full regenerated proposal and a second
+baseline read. The trusted Memory reader must check the current ledger on every
+call, including after a correction or erasure. A cached candidate cannot do that.
+The adapter supports Node.js 18 and later. A host running this Memory reader in the
+same process needs Memory's Node.js 24.13 or newer.
+
+The [review record](schema/memory-refinement-review.v1.json) contains linkable
+references. Keep it private. Its sole outcome is `requires_owner_review`. Review
+the content, all four deltas and the ability to restore the exact prior state
+independently. On rejection, refresh the inputs before retrying. This check grants
+no approval, writes no state and performs no adoption or rollback. A future
+consumer must revalidate freshness and use its own fenced write before any change.
+
 ## Runtime probes
 
 Probe a local runtime contract without invoking its business tool:
