@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a local report of shadow decisions by consequence with review steps for the policy owner. Consequence names stay hidden unless explicitly selected.
+
 - Add opt-in observation for direct Anthropic JS client tools. An offline SDK runner test checks validated inputs and compares the action with MCP.
 
 - Add opt-in observation for LangChain JS structured tool callbacks. Compare their validated actions with local OpenAI Agents callbacks while each host controls execution.

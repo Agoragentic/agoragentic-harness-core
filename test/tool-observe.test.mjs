@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import Ajv from 'ajv';
 import { adapterCatalog } from 'agoragentic-harness-core/adapters';
-import { controlValueHash, observeToolProposal } from 'agoragentic-harness-core/adapters/tool-observe';
+import { controlValueHash, observeToolProposal, summarizeToolObservations } from 'agoragentic-harness-core/adapters/tool-observe';
 
 const fixture = JSON.parse(fs.readFileSync(new URL('../examples/frameworks/tool-observe/fixtures.json', import.meta.url), 'utf8'));
 const schema = JSON.parse(fs.readFileSync(new URL('../schema/control-observation.v1.json', import.meta.url), 'utf8'));
@@ -16,6 +16,25 @@ function assertObservation(receipt) {
   assert.equal(receipt.authoritative, false);
   assert.equal(receipt.execution_observed, false);
 }
+
+test('the report schema closes the output and keeps all authority flags false', async () => {
+  const file = new URL('../schema/tool-observation-report.v1.json', import.meta.url);
+  const registry = new Ajv().addSchema(schema);
+  registry.addSchema(JSON.parse(fs.readFileSync(file, 'utf8')));
+  const check = registry.getSchema('https://agoragentic.com/schema/tool-observation-report.v1.json');
+  assert.equal(typeof check, 'function');
+  const record = await observeToolProposal({ mode: 'observe', context, arguments: args });
+  for (const names of [[], [context.consequence]]) {
+    const report = summarizeToolObservations([record], names);
+    assert.equal(check(report), true, JSON.stringify(check.errors));
+    for (const field of ['authoritative', 'execution_observed', 'policy_applied']) {
+      assert.equal(check({ ...report, [field]: true }), false);
+    }
+    assert.equal(check({ ...report, extra: 'field' }), false);
+    report.consequences[0].shadow.unavailable = -1;
+    assert.equal(check(report), false);
+  }
+});
 
 test('the public catalog advertises generic tool observation as observer-only', () => {
   const entry = adapterCatalog().find(row => row.id === 'tool_observe');

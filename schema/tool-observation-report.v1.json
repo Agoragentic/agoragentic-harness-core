@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://agoragentic.com/schema/tool-observation-report.v1.json",
+  "title": "Local tool observation report",
+  "description": "Advisory review of one sample. Counts records and groups unnamed consequences together. Does not grant authority or establish execution.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "mode",
+    "authoritative",
+    "execution_observed",
+    "policy_applied",
+    "records",
+    "invalid_proposals",
+    "consequences"
+  ],
+  "properties": {
+    "schema": {
+      "const": "agoragentic.tool-observation-report.v1"
+    },
+    "mode": {
+      "const": "observe"
+    },
+    "authoritative": {
+      "const": false
+    },
+    "execution_observed": {
+      "const": false
+    },
+    "policy_applied": {
+      "const": false
+    },
+    "records": {
+      "$ref": "#/definitions/count"
+    },
+    "invalid_proposals": {
+      "$ref": "#/definitions/count"
+    },
+    "consequences": {
+      "type": "array",
+      "maxItems": 17,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "consequence",
+          "shadow",
+          "review"
+        ],
+        "properties": {
+          "consequence": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z0-9][a-z0-9._:-]{0,63}(?![\\s\\S])"
+          },
+          "shadow": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "allow",
+              "ask",
+              "modify",
+              "deny",
+              "unavailable"
+            ],
+            "properties": {
+              "allow": {
+                "$ref": "#/definitions/count"
+              },
+              "ask": {
+                "$ref": "#/definitions/count"
+              },
+              "modify": {
+                "$ref": "#/definitions/count"
+              },
+              "deny": {
+                "$ref": "#/definitions/count"
+              },
+              "unavailable": {
+                "$ref": "#/definitions/count"
+              }
+            }
+          },
+          "review": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "restore_assessment",
+                "inspect_denials",
+                "check_approval_scope",
+                "review_transformations",
+                "verify_allowed_scope"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 256
+    }
+  }
+}
