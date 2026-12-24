@@ -109,7 +109,7 @@ function timestamp(value) {
   return value;
 }
 
-function buildRequest(context, args) {
+function requestContext(context) {
   const fields = dataFields(context);
   if (Object.keys(fields).some(key => !CONTEXT_KEYS.includes(key))) invalid();
   const request = { schema: 'agoragentic.control-request.v1', hash_format: HASH_FORMAT, mode: 'observe' };
@@ -123,7 +123,11 @@ function buildRequest(context, args) {
   request.proposed_at = timestamp(fields.proposed_at?.value);
   request.expires_at = timestamp(fields.expires_at?.value);
   if (request.expires_at <= request.proposed_at) invalid();
-  request.arguments_hash = controlValueHash(args);
+  return request;
+}
+
+function bindAction(request, argumentsHash) {
+  request.arguments_hash = ref(argumentsHash);
   request.action_hash = controlValueHash({
     tool: request.tool,
     operation: request.operation,
@@ -139,6 +143,12 @@ function buildDecision(request, requestHash, assessment) {
   if (!OUTCOMES.has(outcome) || fields.request_hash?.value !== requestHash) invalid();
   const allowed = outcome === 'modify' ? ['outcome', 'request_hash', 'transformed_arguments'] : ['outcome', 'request_hash'];
   if (Object.keys(fields).length !== allowed.length || allowed.some(key => !Object.hasOwn(fields, key))) invalid();
+  const transformed = outcome === 'modify' ? controlValueHash(fields.transformed_arguments.value) : null;
+  return shadowDecision(request, requestHash, outcome, transformed);
+}
+
+function shadowDecision(request, requestHash, outcome, transformed) {
+  if (!OUTCOMES.has(outcome)) invalid();
   const decision = {
     schema: 'agoragentic.control-decision.v1',
     hash_format: HASH_FORMAT,
@@ -150,7 +160,7 @@ function buildDecision(request, requestHash, assessment) {
     authority: request.authority,
     delegation: request.delegation,
     expires_at: request.expires_at,
-    transformation_hash: outcome === 'modify' ? controlValueHash(fields.transformed_arguments.value) : null,
+    transformation_hash: outcome === 'modify' ? ref(transformed) : null,
     approval_proposal_ref: null,
     authoritative: false,
     execution_observed: false,
@@ -158,14 +168,8 @@ function buildDecision(request, requestHash, assessment) {
   return { ...decision, decision_hash: controlValueHash(decision) };
 }
 
-/**
- * Observe a host-owned proposal. The host alone chooses when to dispatch the original tool.
- * The assessor receives a detached request containing references and hashes.
- */
-export async function observeToolProposal({ mode = 'off', context, arguments: args, assess } = {}) {
-  if (mode === 'off') return null;
-  if (mode !== 'observe') throw new RangeError('Unsupported tool observation mode');
-  const result = {
+function emptyObservation() {
+  return {
     schema: OBSERVATION_SCHEMA,
     hash_format: HASH_FORMAT,
     mode: 'observe',
@@ -177,8 +181,18 @@ export async function observeToolProposal({ mode = 'off', context, arguments: ar
     request_hash: null,
     decision: null,
   };
+}
+
+/**
+ * Observe a host-owned proposal. The host alone chooses when to dispatch the original tool.
+ * The assessor receives a detached request containing references and hashes.
+ */
+export async function observeToolProposal({ mode = 'off', context, arguments: args, assess } = {}) {
+  if (mode === 'off') return null;
+  if (mode !== 'observe') throw new RangeError('Unsupported tool observation mode');
+  const result = emptyObservation();
   try {
-    const request = buildRequest(context, args);
+    const request = bindAction(requestContext(context), controlValueHash(args));
     result.request_hash = controlValueHash(request);
     result.request = request;
   } catch {
@@ -194,6 +208,83 @@ export async function observeToolProposal({ mode = 'off', context, arguments: ar
     // A missing or invalid shadow assessment remains unavailable.
   }
   return result;
+}
+
+// Rebuild only from valid context fields and the retained argument digests.
+// Equality checks internal consistency. The host must supply its own records.
+function checkedObservation(value) {
+  const digest = controlValueHash(value); // Reject accessors and proxies before reading fields.
+  const expected = emptyObservation();
+  if (value.request !== null) {
+    const { request, decision } = value;
+    const context = Object.fromEntries(CONTEXT_KEYS.map(key => [key, request[key]]));
+    expected.request = bindAction(requestContext(context), request.arguments_hash);
+    expected.request_hash = controlValueHash(expected.request);
+    expected.reason = 'assessment_unavailable';
+    if (decision !== null) {
+      expected.decision = shadowDecision(expected.request, expected.request_hash, decision.outcome, decision.transformation_hash);
+      expected.status = 'observed';
+      expected.reason = null;
+    }
+  }
+  if (digest !== controlValueHash(expected)) invalid();
+  return expected;
+}
+
+const REVIEW_STEPS = [
+  ['unavailable', 'restore_assessment'],
+  ['deny', 'inspect_denials'],
+  ['ask', 'check_approval_scope'],
+  ['modify', 'review_transformations'],
+  ['allow', 'verify_allowed_scope'],
+];
+
+/**
+ * Summarize a local sample. Each supplied record counts once.
+ * Only host-selected consequence names may appear in the review.
+ */
+export function summarizeToolObservations(records, visibleConsequences = []) {
+  const fields = dataFields(records, true);
+  const length = fields.length.value;
+  if (length > 256 || Object.keys(fields).length !== length + 1) invalid();
+  const names = labels(visibleConsequences);
+  const groups = new Map();
+  let invalidProposals = 0;
+  for (let i = 0; i < length; i += 1) {
+    if (!Object.hasOwn(fields, i)) invalid();
+    let observation;
+    try {
+      observation = checkedObservation(fields[i].value);
+    } catch {
+      invalid();
+    }
+    const { request, decision } = observation;
+    if (!request) {
+      invalidProposals += 1;
+      continue;
+    }
+    const key = names.includes(request.consequence) ? request.consequence : null;
+    if (!groups.has(key)) groups.set(key, { allow: 0, ask: 0, modify: 0, deny: 0, unavailable: 0 });
+    groups.get(key)[decision?.outcome ?? 'unavailable'] += 1;
+  }
+
+  const consequences = [];
+  for (const consequence of [...names, null]) {
+    const shadow = groups.get(consequence);
+    if (!shadow) continue;
+    const review = REVIEW_STEPS.filter(([outcome]) => shadow[outcome] > 0).map(([, step]) => step);
+    consequences.push({ consequence, shadow, review });
+  }
+  return {
+    schema: 'agoragentic.tool-observation-report.v1',
+    mode: 'observe',
+    authoritative: false,
+    execution_observed: false,
+    policy_applied: false,
+    records: length,
+    invalid_proposals: invalidProposals,
+    consequences,
+  };
 }
 
 /**

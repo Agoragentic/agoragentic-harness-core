@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a local report of shadow decisions by consequence with review steps for the policy owner. Consequence names stay hidden unless explicitly selected.
+
 - Add opt-in observation for direct Anthropic JS client tools. An offline SDK runner test checks validated inputs and compares the action with MCP.
 
 - Add a Python source example for CrewAI that snapshots proposed tool inputs for later shadow assessment. The host keeps control of validation, edits and execution.

@@ -32,6 +32,53 @@ console.log(await evidence);
 
 Run the shared fixture check from the repository root with `npm run test:observe-parity`. The fixtures cover generic tool proposals in JavaScript and Python. Framework-specific compatibility, production policy, and host execution have separate evidence requirements.
 
+## Review a sample by consequence
+
+In a checkout containing this change, run the following from the repository
+root with `node --input-type=module` on standard input. It uses synthetic data
+and makes no network requests.
+
+```js
+import { readFile } from 'node:fs/promises';
+import { observeToolProposal, summarizeToolObservations } from 'agoragentic-harness-core/adapters/tool-observe';
+
+const { context } = JSON.parse(await readFile('examples/frameworks/tool-observe/fixtures.json', 'utf8'));
+const records = await Promise.all(['ask', 'deny'].map(outcome => observeToolProposal({
+  mode: 'observe', context, arguments: { directory: 'example' },
+  assess: (_request, request_hash) => ({ outcome, request_hash }),
+})));
+const report = summarizeToolObservations(records, ['local-read']);
+console.log(JSON.stringify(report, null, 2));
+```
+
+The `local-read` row has one shadow ask and one shadow deny for the same
+proposal. Review why the assessor denied it and which approvals would be
+necessary. Each record counts once, including repeats. A count cannot establish
+the number of distinct requests, tool executions or external effects.
+
+Use up to 256 complete observations from a trusted local evidence path. Omit
+the nulls returned by off mode. Pass at most 16 distinct, non-sensitive host
+labels in the second argument. Only those names can appear in the
+[report](../../../schema/tool-observation-report.v1.json). Other consequences
+share one row with a null name. By default all names are hidden. Keep even
+aggregate counts private. Choose samples locally and keep report generation
+outside tool dispatch. The function neither writes the inputs nor saves a report.
+
+| Review step | Question for the policy owner |
+| --- | --- |
+| `restore_assessment` | Why was the assessor unavailable for a valid proposal? |
+| `inspect_denials` | Which proposed operations fell outside the intended scope? |
+| `check_approval_scope` | Who must review the exact action before it could be allowed? |
+| `review_transformations` | Do proposed changes retain the intended target and limits? |
+| `verify_allowed_scope` | Does each shadow allow fit the intended authority? |
+
+Investigate `invalid_proposals` separately. Those records lack a usable
+request and stay out of the per-class counts. A malformed observation or an
+inconsistent binding rejects the entire batch. The checks establish internal
+consistency only. They cannot authenticate the producer, recover original
+arguments, evaluate current policy or establish freshness. The review steps
+do not apply policy, enforce a decision or create an approval.
+
 ## MCP tools/call projection
 
 The JavaScript subpath also exports `observeMcpToolCall` for a host that already owns an MCP SDK client or server handler:
