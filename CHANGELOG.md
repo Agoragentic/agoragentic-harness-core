@@ -6,6 +6,8 @@
 
 - Add opt-in observation for direct Anthropic JS client tools. An offline SDK runner test checks validated inputs and compares the action with MCP.
 
+- Add a Python source example for CrewAI that snapshots proposed tool inputs for later shadow assessment. The host keeps control of validation, edits and execution.
+
 - Add opt-in observation for LangChain JS structured tool callbacks. Compare their validated actions with local OpenAI Agents callbacks while each host controls execution.
 
 - Add an opt-in observer for local OpenAI Agents JS function callbacks and an isolated fixture for action parity with MCP. The host keeps execution authority.
